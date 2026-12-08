@@ -7,6 +7,14 @@ lg_bus=${LG_I2C_BUS:-}
 previous=
 applied_aq14t=
 applied_lg=
+desktop_awake=
+
+wake_desktop_displays() {
+    /usr/bin/busctl --user set-property \
+        org.gnome.Mutter.DisplayConfig \
+        /org/gnome/Mutter/DisplayConfig \
+        org.gnome.Mutter.DisplayConfig PowerSaveMode i 0
+}
 
 while true; do
     vendor= product= hub_vendor= hub_product=
@@ -24,34 +32,39 @@ while true; do
     fi
 
     if [[ -n "$input" && "$input" == "$previous" ]]; then
+        if [[ "$input" == x11 && "$desktop_awake" != x11 ]]; then
+            if wake_desktop_displays; then
+                desktop_awake=$input
+                printf 'Desktop displays powered on\n'
+            else
+                printf 'Could not wake desktop displays, will retry\n' >&2
+            fi
+        elif [[ "$input" == x0f ]]; then
+            desktop_awake=
+        fi
+
         if [[ "$input" != "$applied_aq14t" ]] &&
             /usr/bin/ddcutil --bus "$aq14t_bus" --skip-ddc-checks setvcp 60 "$input" --noverify; then
             applied_aq14t=$input
             printf 'AQ14T input set to %s\n' "$input"
         fi
 
-        if [[ -n "$lg_bus" && "$input" != "$applied_lg" ]]; then
-            lg_input=x0091
-            if [[ "$input" == x11 ]]; then
-                lg_input=x00d0
+        # This host can send DP -> HDMI 2 while DisplayPort is active. For the
+        # return, the port 2 host removes its signal and LG Auto Input Switch
+        # selects the DisplayPort awakened above (see ubuntu/lg-kvm-return).
+        if [[ -n "$lg_bus" && "$input" == x0f && "$applied_lg" != x0f ]]; then
+            if /usr/bin/ddcutil --bus "$lg_bus" --skip-ddc-checks \
+                --i2c-source-addr=x50 setvcp xF4 x0091 --noverify; then
+                applied_lg=$input
+                printf 'LG HDMI 2 command sent\n'
             fi
-            if /usr/bin/ddcutil --bus "$lg_bus" --skip-ddc-checks --i2c-source-addr=x50 setvcp xF4 "$lg_input" --noverify; then
-                if [[ "$input" == x11 ]]; then
-                    sleep 2
-                    if /usr/bin/ddcutil --bus "$lg_bus" getvcp 60 | grep -Fq 'sl=0x0f'; then
-                        applied_lg=$input
-                        printf 'LG confirmed on DisplayPort\n'
-                    else
-                        printf 'LG DisplayPort not confirmed, will retry\n'
-                    fi
-                else
-                    applied_lg=$input
-                    printf 'LG HDMI 2 command sent\n'
-                fi
-            fi
+        elif [[ "$input" == x11 ]]; then
+            applied_lg=
         fi
 
-        if [[ "$input" != "$applied_aq14t" || ( -n "$lg_bus" && "$input" != "$applied_lg" ) ]]; then
+        if [[ ( "$input" == x11 && "$desktop_awake" != x11 ) ||
+              "$input" != "$applied_aq14t" ||
+              ( -n "$lg_bus" && "$input" == x0f && "$applied_lg" != x0f ) ]]; then
             sleep 1
         fi
     fi

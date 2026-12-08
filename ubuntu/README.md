@@ -1,17 +1,46 @@
-# Teste do retorno do LG pelo Ubuntu
+# Retorno do LG pela máquina da porta 2
 
-Este teste precisa ser validado antes de instalar um serviço no notebook. Deixe o ATEN na porta 2 e confirme que o LG mostra o notebook no HDMI 2.
+O adaptador USB-C/HDMI deste notebook repassa o EDID do LG, mas bloqueia DDC/CI.
+O retorno usa a troca automática do próprio monitor: quando o ATEN sai da porta
+2, o serviço coloca as saídas do GNOME em espera. Sem sinal no HDMI 2, o LG
+seleciona o DisplayPort ativo do desktop. Ao voltar à porta 2, o serviço religa
+as saídas do notebook.
+
+Ative **Auto ajustes de entrada** no menu do LG. O DisplayPort do desktop
+também precisa estar acordado; configure o desktop para não suspender durante o
+uso ou acorde-o antes da troca.
+
+Com o ATEN na porta 2, encontre o caminho do dongle Compx:
 
 ```bash
-sudo apt install ddcutil
-sudo modprobe i2c-dev
-sudo ddcutil detect
+for device in /sys/bus/usb/devices/*; do
+    [[ -r "$device/idVendor" && -r "$device/idProduct" ]] || continue
+    if [[ "$(<"$device/idVendor"):$(<"$device/idProduct")" == "25a7:fa07" ]]; then
+        basename "$device"
+    fi
+done
 ```
 
-Substitua o número de barramento abaixo pelo correspondente ao LG no notebook.
+Se o resultado for `3-1.1.2`, use `3-1.1` como caminho e `2` como porta de
+mouse. Neste notebook, esses são os valores detectados:
 
 ```bash
-sudo ddcutil --bus 7 --i2c-source-addr=x50 setvcp xF4 x00d0 --noverify
+./ubuntu/install.sh 3-1.1 2
 ```
 
-O teste passa se o LG mostrar a imagem do desktop pelo DisplayPort sem usar o joystick. Nesse caso, o próximo passo é configurar o Ubuntu para enviar o comando quando o dongle sair do notebook e desligar a tentativa de retorno pelo Bazzite. Nenhum serviço Ubuntu foi validado ainda.
+O serviço espera duas leituras iguais do USB. Quando o dongle desaparece da
+porta 2, o serviço coloca as saídas do notebook em espera e registra o evento.
+O LG seleciona o DisplayPort pela troca automática de entrada. Para acompanhar o teste, use o comando abaixo.
+
+```bash
+journalctl --user -u lg-kvm-return.service -f
+```
+
+Para remover:
+
+```bash
+systemctl --user disable --now lg-kvm-return.service
+rm ~/.config/systemd/user/lg-kvm-return.service \
+  ~/.config/linux-kvm-display-return.conf ~/.local/bin/lg-kvm-return
+systemctl --user daemon-reload
+```

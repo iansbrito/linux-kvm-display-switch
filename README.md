@@ -35,7 +35,12 @@ Conecte o teclado à porta do ATEN com ícone de teclado e o dongle à porta com
 
 5. Teste as duas portas do ATEN. Para acompanhar o serviço, use `journalctl --user -u aq14t-kvm-input.service -f`.
 
-O quarto argumento opcional ativa o suporte experimental ao LG pelo barramento indicado. O desktop conseguiu colocar o LG no HDMI 2, mas o retorno pelo DisplayPort falhou em testes visuais. Para evitar uma troca sem retorno automático garantido, a instalação padrão controla apenas o AQ14T. Consulte o [teste pendente no Ubuntu](ubuntu/README.md).
+O quarto argumento ativa o LG pelo barramento indicado. O desktop envia apenas
+a troca de DisplayPort para HDMI 2. Como o adaptador do notebook bloqueia
+DDC/CI, o serviço da porta 2 corta seu sinal de vídeo e deixa o LG retornar
+automaticamente ao DisplayPort. Ao detectar a porta 1, o serviço Bazzite acorda
+as saídas do GNOME para garantir que o DisplayPort tenha sinal. Instale os dois lados seguindo
+[as instruções do Ubuntu](ubuntu/README.md).
 
 Para parar a automação e remover a inicialização automática, rode `systemctl --user disable --now aq14t-kvm-input.service`.
 

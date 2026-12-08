@@ -1,0 +1,55 @@
+#!/usr/bin/bash
+
+kvm=/sys/bus/usb/devices/${KVM_USB_PATH:?Configure KVM_USB_PATH}
+receiver=${kvm}.${KVM_MOUSE_PORT:?Configure KVM_MOUSE_PORT}
+previous=
+applied=
+
+set_display_power() {
+    /usr/bin/busctl --user set-property \
+        org.gnome.Mutter.DisplayConfig \
+        /org/gnome/Mutter/DisplayConfig \
+        org.gnome.Mutter.DisplayConfig PowerSaveMode i "$1"
+}
+
+while true; do
+    vendor= product= hub_vendor= hub_product=
+    read -r vendor 2>/dev/null < "$receiver/idVendor" || true
+    read -r product 2>/dev/null < "$receiver/idProduct" || true
+    read -r hub_vendor 2>/dev/null < "$kvm/idVendor" || true
+    read -r hub_product 2>/dev/null < "$kvm/idProduct" || true
+
+    selection=
+    if [[ "$hub_vendor:$hub_product" == 0557:8021 ]]; then
+        selection=port1
+        if [[ "$vendor:$product" == 25a7:fa07 ]]; then
+            selection=port2
+        fi
+    fi
+
+    # Two equal samples prevent a transient USB re-enumeration from changing
+    # the displays. With LG Auto Input Switch enabled, removing the notebook's
+    # video signal makes the monitor select the desktop's active DisplayPort.
+    if [[ -n "$selection" && "$selection" == "$previous" ]]; then
+        if [[ "$selection" == port1 && "$applied" != port1 ]]; then
+            if set_display_power 1; then
+                applied=$selection
+                printf 'Notebook displays powered down; LG can select DisplayPort\n'
+            else
+                printf 'Could not power down notebook displays, will retry\n' >&2
+                sleep 1
+            fi
+        elif [[ "$selection" == port2 && "$applied" != port2 ]]; then
+            if set_display_power 0; then
+                applied=$selection
+                printf 'Notebook displays powered on\n'
+            else
+                printf 'Could not power on notebook displays, will retry\n' >&2
+                sleep 1
+            fi
+        fi
+    fi
+
+    previous=$selection
+    sleep 1
+done

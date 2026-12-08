@@ -1,0 +1,13 @@
+[Unit]
+Description=Toggle notebook displays with ATEN KVM port 2
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+EnvironmentFile=%h/.config/linux-kvm-display-return.conf
+ExecStart=%h/.local/bin/lg-kvm-return
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
