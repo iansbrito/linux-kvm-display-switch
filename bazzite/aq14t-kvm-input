@@ -1,0 +1,61 @@
+#!/usr/bin/bash
+
+kvm=/sys/bus/usb/devices/${KVM_USB_PATH:?Configure KVM_USB_PATH}
+receiver=${kvm}.${KVM_MOUSE_PORT:?Configure KVM_MOUSE_PORT}
+aq14t_bus=${AQ14T_I2C_BUS:?Configure AQ14T_I2C_BUS}
+lg_bus=${LG_I2C_BUS:-}
+previous=
+applied_aq14t=
+applied_lg=
+
+while true; do
+    vendor= product= hub_vendor= hub_product=
+    read -r vendor 2>/dev/null < "$receiver/idVendor" || true
+    read -r product 2>/dev/null < "$receiver/idProduct" || true
+    read -r hub_vendor 2>/dev/null < "$kvm/idVendor" || true
+    read -r hub_product 2>/dev/null < "$kvm/idProduct" || true
+
+    input=
+    if [[ "$hub_vendor:$hub_product" == 0557:8021 ]]; then
+        input=x0f
+        if [[ "$vendor:$product" == 25a7:fa07 ]]; then
+            input=x11
+        fi
+    fi
+
+    if [[ -n "$input" && "$input" == "$previous" ]]; then
+        if [[ "$input" != "$applied_aq14t" ]] &&
+            /usr/bin/ddcutil --bus "$aq14t_bus" --skip-ddc-checks setvcp 60 "$input" --noverify; then
+            applied_aq14t=$input
+            printf 'AQ14T input set to %s\n' "$input"
+        fi
+
+        if [[ -n "$lg_bus" && "$input" != "$applied_lg" ]]; then
+            lg_input=x0091
+            if [[ "$input" == x11 ]]; then
+                lg_input=x00d0
+            fi
+            if /usr/bin/ddcutil --bus "$lg_bus" --skip-ddc-checks --i2c-source-addr=x50 setvcp xF4 "$lg_input" --noverify; then
+                if [[ "$input" == x11 ]]; then
+                    sleep 2
+                    if /usr/bin/ddcutil --bus "$lg_bus" getvcp 60 | grep -Fq 'sl=0x0f'; then
+                        applied_lg=$input
+                        printf 'LG confirmed on DisplayPort\n'
+                    else
+                        printf 'LG DisplayPort not confirmed, will retry\n'
+                    fi
+                else
+                    applied_lg=$input
+                    printf 'LG HDMI 2 command sent\n'
+                fi
+            fi
+        fi
+
+        if [[ "$input" != "$applied_aq14t" || ( -n "$lg_bus" && "$input" != "$applied_lg" ) ]]; then
+            sleep 1
+        fi
+    fi
+
+    previous=$input
+    sleep 1
+done

@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch AQ14T video input with the ATEN KVM
+
+[Service]
+EnvironmentFile=%h/.config/linux-kvm-display-switch.conf
+ExecStart=%h/.local/bin/aq14t-kvm-input
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
