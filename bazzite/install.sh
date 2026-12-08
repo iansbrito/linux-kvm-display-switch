@@ -12,6 +12,11 @@ if [[ ! "$1" =~ ^[0-9]+-[0-9]+(\.[0-9]+)*$ || ! "$2" =~ ^[0-9]+$ ||
     exit 2
 fi
 
+if [[ $# -eq 4 && "$3" == "$4" ]]; then
+    echo "O AQ14T e o LG precisam de barramentos I²C distintos." >&2
+    exit 2
+fi
+
 command -v ddcutil >/dev/null
 usb_device="/sys/bus/usb/devices/$1.$2"
 if [[ ! -r "$usb_device/idVendor" || ! -r "$usb_device/idProduct" ]] ||

@@ -6,6 +6,8 @@ O retorno usa a troca automática do próprio monitor: quando o ATEN sai da port
 seleciona o DisplayPort ativo do desktop. Ao voltar à porta 2, o serviço religa
 as saídas do notebook.
 
+O serviço requer uma sessão GNOME no Ubuntu, pois usa a interface de energia do Mutter.
+
 Ative **Auto ajustes de entrada** no menu do LG. O DisplayPort do desktop
 também precisa estar acordado; configure o desktop para não suspender durante o
 uso ou acorde-o antes da troca.

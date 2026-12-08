@@ -26,5 +26,6 @@ install -Dm644 lg-kvm-return.service "$HOME/.config/systemd/user/lg-kvm-return.s
 printf 'KVM_USB_PATH=%s\nKVM_MOUSE_PORT=%s\n' "$1" "$2" \
     > "$HOME/.config/linux-kvm-display-return.conf"
 systemctl --user daemon-reload
-systemctl --user enable --now lg-kvm-return.service
+systemctl --user enable lg-kvm-return.service
+systemctl --user restart lg-kvm-return.service
 echo "Serviço instalado. Acompanhe com: journalctl --user -u lg-kvm-return.service -f"
